@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tic Tac Toe - Jathin & Lakshith</title>
+<style>
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #1f4037, #99f2c8);
+    margin: 0;
+    color: white;
+    text-align: center;
+    transition: 0.3s;
+}
+.dark {
+    background: #121212;
+    color: #eee;
+}
+.container { margin-top: 50px; }
+h1 { font-size: 38px; }
+.board {
+    display: grid;
+    grid-template-columns: repeat(3, 100px);
+    gap: 10px;
+    justify-content: center;
+    margin-top: 20px;
+}
+.cell {
+    width: 100px;
+    height: 100px;
+    background: white;
+    color: black;
+    font-size: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.2s, background 0.3s;
+}
+.cell:hover { transform: scale(1.1); }
+button {
+    padding: 10px 20px;
+    margin: 8px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.hidden { display: none; }
+.score { margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<div class="container" id="home">
+    <h1>Tic Tac Toe</h1>
+    <h3>By Jathin & Lakshith</h3>
+    <button onclick="startGame('easy')">Easy</button>
+    <button onclick="startGame('medium')">Medium</button>
+    <button onclick="startGame('hard')">Hard</button>
+    <br>
+    <button onclick="toggleTheme()">🌙 Toggle Theme</button>
+</div>
+
+<div class="container hidden" id="game">
+    <h2 id="status"></h2>
+    <div class="board" id="board"></div>
+    <div class="score">
+        You: <span id="userScore">0</span> | Bot: <span id="botScore">0</span>
+    </div>
+    <button onclick="restart()">Restart</button>
+</div>
+
+<audio id="clickSound" src="https://www.soundjay.com/button/beep-07.wav"></audio>
+<audio id="winSound" src="https://www.soundjay.com/human/applause-8.wav"></audio>
+
+<script>
+let board = [];
+let level = 'easy';
+let gameOver = false;
+let userScore = 0;
+let botScore = 0;
+
+function startGame(lvl) {
+    level = lvl;
+    document.getElementById('home').classList.add('hidden');
+    document.getElementById('game').classList.remove('hidden');
+    createBoard();
+}
+
+function createBoard() {
+    const boardDiv = document.getElementById('board');
+    boardDiv.innerHTML = '';
+    board = Array(9).fill('');
+    gameOver = false;
+
+    for (let i = 0; i < 9; i++) {
+        let cell = document.createElement('div');
+        cell.classList.add('cell');
+        cell.onclick = () => makeMove(i);
+        boardDiv.appendChild(cell);
+    }
+    updateStatus("Your Turn (X)");
+}
+
+function makeMove(i) {
+    if (board[i] !== '' || gameOver) return;
+
+    document.getElementById('clickSound').play();
+    board[i] = 'X';
+    render();
+
+    if (checkWin('X')) {
+        userScore++;
+        document.getElementById('winSound').play();
+        return endGame('🎉 You Win!');
+    }
+
+    setTimeout(botMove, 500);
+}
+
+function botMove() {
+    let move;
+    if (level === 'easy') move = randomMove();
+    else if (level === 'medium') move = Math.random()<0.5 ? randomMove() : minimax(board,'O').index;
+    else move = minimax(board,'O').index;
+
+    if (move !== undefined) {
+        board[move] = 'O';
+        render();
+
+        if (checkWin('O')) {
+            botScore++;
+            return endGame('🤖 Bot Wins!');
+        }
+    }
+}
+
+function randomMove() {
+    let empty = board.map((v,i)=>v==''?i:null).filter(v=>v!==null);
+    return empty[Math.floor(Math.random()*empty.length)];
+}
+
+function minimax(newBoard, player) {
+    let avail = newBoard.map((v,i)=>v==''?i:null).filter(v=>v!==null);
+
+    if (checkWin('X')) return {score:-10};
+    if (checkWin('O')) return {score:10};
+    if (avail.length===0) return {score:0};
+
+    let moves=[];
+    for (let i of avail) {
+        let move={};
+        move.index=i;
+        newBoard[i]=player;
+
+        let result = minimax(newBoard, player==='O'?'X':'O');
+        move.score=result.score;
+
+        newBoard[i]='';
+        moves.push(move);
+    }
+
+    let bestMove;
+    if (player==='O') {
+        let bestScore=-10000;
+        for (let i=0;i<moves.length;i++) {
+            if (moves[i].score>bestScore) {
+                bestScore=moves[i].score;
+                bestMove=i;
+            }
+        }
+    } else {
+        let bestScore=10000;
+        for (let i=0;i<moves.length;i++) {
+            if (moves[i].score<bestScore) {
+                bestScore=moves[i].score;
+                bestMove=i;
+            }
+        }
+    }
+    return moves[bestMove];
+}
+
+function render() {
+    const cells=document.querySelectorAll('.cell');
+    cells.forEach((c,i)=>c.textContent=board[i]);
+
+    if (!board.includes('') && !gameOver) endGame('😐 Draw!');
+}
+
+function checkWin(p) {
+    const wins=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    return wins.some(c=>c.every(i=>board[i]===p));
+}
+
+function endGame(msg) {
+    gameOver=true;
+    updateStatus(msg);
+    document.getElementById('userScore').textContent=userScore;
+    document.getElementById('botScore').textContent=botScore;
+}
+
+function updateStatus(msg) {
+    document.getElementById('status').textContent=msg;
+}
+
+function restart() { createBoard(); }
+
+function toggleTheme() {
+    document.body.classList.toggle('dark');
+}
+</script>
+
+</body>
+</html>
